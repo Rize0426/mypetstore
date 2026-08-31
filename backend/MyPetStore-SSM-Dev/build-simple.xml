@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    简化版Ant自动化测试脚本
+    基于Maven执行，无需手动管理依赖
+    功能：
+    1. 编译项目代码
+    2. 运行JUnit测试
+    3. 生成HTML格式测试报告
+    4. 生成JaCoCo代码覆盖率报告
+-->
+<project name="MyPetStore-SSM-Dev" default="all" basedir=".">
+
+    <!-- ========== 属性定义 ========== -->
+    <property name="project.name" value="MyPetStore-SSM-Dev"/>
+    <property name="project.version" value="0.0.1-SNAPSHOT"/>
+    
+    <!-- 目录结构 -->
+    <property name="build.dir" value="target"/>
+    <property name="test.reports.dir" value="${build.dir}/surefire-reports"/>
+    <property name="coverage.reports.dir" value="${build.dir}/site/jacoco"/>
+    
+    <!-- Maven命令 -->
+    <condition property="mvn.cmd" value="./mvnw" else=".\mvnw.cmd">
+        <os family="unix"/>
+    </condition>
+
+    <!-- ========== 目标定义 ========== -->
+    
+    <!-- 清理 -->
+    <target name="clean" description="清理构建目录">
+        <echo message="========================================"/>
+        <echo message="  清理构建目录"/>
+        <echo message="========================================"/>
+        <exec executable="${mvn.cmd}" failonerror="true">
+            <arg line="clean"/>
+        </exec>
+    </target>
+    
+    <!-- 编译 -->
+    <target name="compile" depends="clean" description="编译项目代码">
+        <echo message="========================================"/>
+        <echo message="  编译项目代码"/>
+        <echo message="========================================"/>
+        <exec executable="${mvn.cmd}" failonerror="true">
+            <arg line="compile"/>
+        </exec>
+    </target>
+    
+    <!-- 运行JUnit测试 -->
+    <target name="test" depends="compile" description="运行JUnit测试">
+        <echo message="========================================"/>
+        <echo message="  运行JUnit测试"/>
+        <echo message="========================================"/>
+        <exec executable="${mvn.cmd}" failonerror="true">
+            <arg line="test"/>
+        </exec>
+        
+        <echo message=""/>
+        <echo message="JUnit测试完成！"/>
+        <echo message="测试报告位置：${test.reports.dir}"/>
+    </target>
+    
+    <!-- 生成代码覆盖率报告 -->
+    <target name="coverage" depends="test" description="生成JaCoCo代码覆盖率报告">
+        <echo message="========================================"/>
+        <echo message="  生成代码覆盖率报告"/>
+        <echo message="========================================"/>
+        <exec executable="${mvn.cmd}" failonerror="true">
+            <arg line="jacoco:report"/>
+        </exec>
+        
+        <echo message=""/>
+        <echo message="代码覆盖率报告生成完成！"/>
+        <echo message="覆盖率报告位置：${coverage.reports.dir}/index.html"/>
+    </target>
+    
+    <!-- 完整构建 -->
+    <target name="all" depends="coverage" description="完整构建流程">
+        <echo message=""/>
+        <echo message="========================================"/>
+        <echo message="  ${project.name} 构建完成！"/>
+        <echo message="  版本: ${project.version}"/>
+        <echo message="========================================"/>
+        <echo message=""/>
+        <echo message="测试报告位置: ${test.reports.dir}"/>
+        <echo message="覆盖率报告位置: ${coverage.reports.dir}/index.html"/>
+        <echo message=""/>
+        <echo message="查看HTML报告："/>
+        <echo message="  1. 打开浏览器"/>
+        <echo message="  2. 访问文件路径：${coverage.reports.dir}/index.html"/>
+        <echo message=""/>
+        <echo message="========================================"/>
+    </target>
+    
+    <!-- 仅运行测试（不清理） -->
+    <target name="quick-test" description="快速运行测试（不清理）">
+        <echo message="========================================"/>
+        <echo message="  快速运行JUnit测试"/>
+        <echo message="========================================"/>
+        <exec executable="${mvn.cmd}" failonerror="true">
+            <arg line="test jacoco:report -DskipTests=false"/>
+        </exec>
+        
+        <echo message=""/>
+        <echo message="测试完成！报告位置：${coverage.reports.dir}/index.html"/>
+    </target>
+    
+    <!-- 查看报告 -->
+    <target name="view-report" description="在浏览器中打开覆盖率报告">
+        <echo message="========================================"/>
+        <echo message="  打开覆盖率报告"/>
+        <echo message="========================================"/>
+        <exec executable="cmd" osfamily="windows">
+            <arg line="/c start ${coverage.reports.dir}/index.html"/>
+        </exec>
+        <exec executable="open" osfamily="mac">
+            <arg line="${coverage.reports.dir}/index.html"/>
+        </exec>
+        <exec executable="xdg-open" osfamily="unix">
+            <arg line="${coverage.reports.dir}/index.html"/>
+        </exec>
+    </target>
+
+</project>

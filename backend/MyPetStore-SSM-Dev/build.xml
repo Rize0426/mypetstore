@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Ant 自动化测试脚本
+    功能：
+    1. 编译项目代码
+    2. 运行JUnit测试
+    3. 生成HTML格式测试报告
+    4. 生成JaCoCo代码覆盖率报告
+-->
+<project name="MyPetStore-SSM-Dev" default="all" basedir=".">
+
+    <!-- ========== 属性定义 ========== -->
+    <property name="project.name" value="MyPetStore-SSM-Dev"/>
+    <property name="project.version" value="0.0.1-SNAPSHOT"/>
+    
+    <!-- 目录结构 -->
+    <property name="src.dir" value="src/main/java"/>
+    <property name="test.src.dir" value="src/test/java"/>
+    <property name="resources.dir" value="src/main/resources"/>
+    <property name="build.dir" value="target"/>
+    <property name="classes.dir" value="${build.dir}/classes"/>
+    <property name="test.classes.dir" value="${build.dir}/test-classes"/>
+    <property name="reports.dir" value="${build.dir}/reports"/>
+    <property name="test.reports.dir" value="${reports.dir}/junit"/>
+    <property name="coverage.reports.dir" value="${reports.dir}/jacoco"/>
+    <property name="lib.dir" value="${build.dir}/lib"/>
+    
+    <!-- JaCoCo配置 -->
+    <property name="jacoco.version" value="0.8.11"/>
+    <property name="jacoco.jar" value="${lib.dir}/org.jacoco.agent-${jacoco.version}-runtime.jar"/>
+    <property name="jacoco.exec" value="${build.dir}/jacoco.exec"/>
+    
+    <!-- JUnit配置 -->
+    <property name="junit.version" value="5.10.0"/>
+    
+    <!-- 类路径 -->
+    <path id="classpath">
+        <fileset dir="${lib.dir}" includes="*.jar"/>
+        <pathelement location="${classes.dir}"/>
+        <pathelement location="${test.classes.dir}"/>
+    </path>
+
+    <!-- ========== 任务定义 ========== -->
+    <!-- 定义JUnit 5任务 -->
+    <taskdef name="junitlauncher" classname="org.apache.tools.ant.taskdefs.optional.junitlauncher.JUnitLauncherTask">
+        <classpath>
+            <pathelement location="${lib.dir}/ant-junitlauncher-1.10.14.jar"/>
+        </classpath>
+    </taskdef>
+    
+    <!-- 定义JaCoCo任务 -->
+    <taskdef uri="antlib:org.jacoco.ant" resource="org/jacoco/ant/antlib.xml">
+        <classpath>
+            <pathelement location="${lib.dir}/org.jacoco.ant-${jacoco.version}.jar"/>
+        </classpath>
+    </taskdef>
+
+    <!-- ========== 目标定义 ========== -->
+    
+    <!-- 初始化：创建必要的目录 -->
+    <target name="init" description="初始化构建环境">
+        <echo message="初始化构建环境..."/>
+        <mkdir dir="${build.dir}"/>
+        <mkdir dir="${classes.dir}"/>
+        <mkdir dir="${test.classes.dir}"/>
+        <mkdir dir="${reports.dir}"/>
+        <mkdir dir="${test.reports.dir}"/>
+        <mkdir dir="${coverage.reports.dir}"/>
+        <mkdir dir="${lib.dir}"/>
+    </target>
+    
+    <!-- 下载依赖 -->
+    <target name="download-deps" depends="init" description="下载必要的依赖库">
+        <echo message="下载依赖库..."/>
+        
+        <!-- 使用Maven下载依赖 -->
+        <exec executable="mvn" failonerror="true">
+            <arg line="dependency:copy-dependencies -DoutputDirectory=${lib.dir} -DincludeScope=test"/>
+        </exec>
+        
+        <!-- 下载JaCoCo Ant任务 -->
+        <get src="https://repo1.maven.org/maven2/org/jacoco/jacoco/${jacoco.version}/jacoco-${jacoco.version}.jar" 
+             dest="${lib.dir}/org.jacoco.ant-${jacoco.version}.jar" 
+             usetimestamp="true"/>
+    </target>
+    
+    <!-- 编译主代码 -->
+    <target name="compile" depends="download-deps" description="编译主源代码">
+        <echo message="编译主源代码..."/>
+        <javac srcdir="${src.dir}" 
+               destdir="${classes.dir}" 
+               includeantruntime="false" 
+               debug="true" 
+               encoding="UTF-8">
+            <classpath refid="classpath"/>
+            <compilerarg value="--release"/>
+            <compilerarg value="17"/>
+        </javac>
+        
+        <!-- 复制资源文件 -->
+        <copy todir="${classes.dir}">
+            <fileset dir="${resources.dir}"/>
+        </copy>
+    </target>
+    
+    <!-- 编译测试代码 -->
+    <target name="compile-test" depends="compile" description="编译测试代码">
+        <echo message="编译测试代码..."/>
+        <javac srcdir="${test.src.dir}" 
+               destdir="${test.classes.dir}" 
+               includeantruntime="false" 
+               debug="true" 
+               encoding="UTF-8">
+            <classpath refid="classpath"/>
+            <compilerarg value="--release"/>
+            <compilerarg value="17"/>
+        </javac>
+    </target>
+    
+    <!-- 运行JUnit测试 -->
+    <target name="test" depends="compile-test" description="运行JUnit测试并生成报告">
+        <echo message="运行JUnit测试..."/>
+        
+        <!-- 使用JaCoCo代理运行测试 -->
+        <jacoco:coverage destfile="${jacoco.exec}">
+            <junitlauncher printsummary="true" haltonfailure="false">
+                <classpath refid="classpath"/>
+                <test name="org.csu.petstore.controller.UserControllerTest"/>
+                <test name="org.csu.petstore.service.UserServiceCoreTest"/>
+                <test name="org.csu.petstore.security.JwtUtilCoreTest"/>
+                <reports>
+                    <junitreport todir="${test.reports.dir}">
+                        <fileset dir="${test.reports.dir}" includes="TEST-*.xml"/>
+                        <report format="frames" todir="${test.reports.dir}/html"/>
+                    </junitreport>
+                </reports>
+            </junitlauncher>
+        </jacoco:coverage>
+        
+        <echo message="JUnit测试完成！报告位置：${test.reports.dir}/html/index.html"/>
+    </target>
+    
+    <!-- 生成代码覆盖率报告 -->
+    <target name="coverage-report" depends="test" description="生成JaCoCo代码覆盖率报告">
+        <echo message="生成代码覆盖率报告..."/>
+        
+        <jacoco:report>
+            <executiondata>
+                <file file="${jacoco.exec}"/>
+            </executiondata>
+            
+            <structure name="${project.name}">
+                <classfiles>
+                    <fileset dir="${classes.dir}">
+                        <include name="org/csu/petstore/**/*.class"/>
+                        <exclude name="org/csu/petstore/**/*Test.class"/>
+                    </fileset>
+                </classfiles>
+                <sourcefiles encoding="UTF-8">
+                    <fileset dir="${src.dir}">
+                        <include name="org/csu/petstore/**/*.java"/>
+                    </fileset>
+                </sourcefiles>
+            </structure>
+            
+            <html destdir="${coverage.reports.dir}"/>
+            <xml destfile="${coverage.reports.dir}/jacoco.xml"/>
+            <csv destfile="${coverage.reports.dir}/jacoco.csv"/>
+        </jacoco:report>
+        
+        <echo message="代码覆盖率报告生成完成！报告位置：${coverage.reports.dir}/index.html"/>
+    </target>
+    
+    <!-- 清理 -->
+    <target name="clean" description="清理构建目录">
+        <echo message="清理构建目录..."/>
+        <delete dir="${build.dir}"/>
+    </target>
+    
+    <!-- 完整构建 -->
+    <target name="all" depends="coverage-report" description="完整构建流程">
+        <echo message="========================================"/>
+        <echo message="  ${project.name} 构建完成！"/>
+        <echo message="  版本: ${project.version}"/>
+        <echo message="========================================"/>
+        <echo message=""/>
+        <echo message="测试报告位置: ${test.reports.dir}/html/index.html"/>
+        <echo message="覆盖率报告位置: ${coverage.reports.dir}/index.html"/>
+        <echo message=""/>
+        <echo message="========================================"/>
+    </target>
+
+</project>
